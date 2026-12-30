@@ -9,7 +9,10 @@ static void print_usage(const char *prog) {
     fprintf(stderr,
             "usage: %s [options] <file.pcap>\n"
             "  --json              output summary as json\n"
-            "  --packets           print one line per ipv4 tcp/udp/icmp packet\n"
+            "  --packets           print one line per matched packet\n"
+            "  --proto NAME        filter by protocol: tcp, udp, icmp\n"
+            "  --ip ADDR           filter packets matching src or dst ip\n"
+            "  --port N            filter packets matching src or dst port\n"
             "  --scan-ports N      unique dst port threshold for scan hint (default 10)\n"
             "  --syn-threshold N   syn-only count threshold for burst hint (default 25)\n"
             "  -h, --help          show this help\n",
@@ -27,12 +30,10 @@ static int parse_positive_size(const char *s, size_t *out) {
 }
 
 int main(int argc, char **argv) {
-    AnalyzerConfig cfg = {
-        .scan_port_threshold = 10,
-        .syn_threshold = 25,
-        .print_packets = false,
-        .json_output = false,
-    };
+    AnalyzerConfig cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.scan_port_threshold = 10;
+    cfg.syn_threshold = 25;
     const char *path = NULL;
 
     for (int i = 1; i < argc; i++) {
@@ -40,6 +41,25 @@ int main(int argc, char **argv) {
             cfg.json_output = true;
         } else if (strcmp(argv[i], "--packets") == 0) {
             cfg.print_packets = true;
+        } else if (strcmp(argv[i], "--proto") == 0 && i + 1 < argc) {
+            const char *p = argv[++i];
+            if (strcmp(p, "tcp") == 0) cfg.filter_proto = 6;
+            else if (strcmp(p, "udp") == 0) cfg.filter_proto = 17;
+            else if (strcmp(p, "icmp") == 0) cfg.filter_proto = 1;
+            else {
+                fprintf(stderr, "error: invalid --proto '%s' (use tcp, udp, or icmp)\n", p);
+                return 1;
+            }
+        } else if (strcmp(argv[i], "--ip") == 0 && i + 1 < argc) {
+            cfg.has_filter_ip = true;
+            snprintf(cfg.filter_ip, sizeof(cfg.filter_ip), "%s", argv[++i]);
+        } else if (strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
+            size_t port_val = 0;
+            if (parse_positive_size(argv[++i], &port_val) != 0 || port_val > 65535) {
+                fprintf(stderr, "error: invalid --port value\n");
+                return 1;
+            }
+            cfg.filter_port = (uint16_t)port_val;
         } else if (strcmp(argv[i], "--scan-ports") == 0 && i + 1 < argc) {
             if (parse_positive_size(argv[++i], &cfg.scan_port_threshold) != 0) {
                 fprintf(stderr, "error: invalid --scan-ports value\n");

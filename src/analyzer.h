@@ -12,6 +12,10 @@ typedef struct {
     size_t syn_threshold;
     bool print_packets;
     bool json_output;
+    uint8_t filter_proto;   /* 0 = any, 1 = icmp, 6 = tcp, 17 = udp */
+    uint16_t filter_port;   /* 0 = any */
+    bool has_filter_ip;
+    char filter_ip[46];     /* ipv4 or ipv6 text match */
 } AnalyzerConfig;
 
 typedef struct {
@@ -27,15 +31,34 @@ typedef struct {
 typedef struct {
     char name[256];
     uint16_t qtype;
+    uint64_t count;
+    bool suspicious_entropy;
 } DnsEntry;
 
 typedef struct {
+    char name[256];
+    uint64_t count;
+} SniEntry;
+
+typedef struct {
+    char src[46];
+    char dst[46];
+    uint16_t sport;
+    uint16_t dport;
+    uint8_t proto;
+    uint64_t packets;
+    uint64_t bytes;
+} FlowEntry;
+
+typedef struct {
     uint64_t total_packets;
+    uint64_t matched_packets;
     uint64_t total_bytes;
     uint64_t truncated;
     uint64_t tcp_count;
     uint64_t udp_count;
     uint64_t icmp_count;
+    uint64_t icmpv6_count;
     uint64_t arp_count;
     uint64_t ipv6_count;
     uint64_t other_count;
@@ -53,6 +76,12 @@ typedef struct {
     DnsEntry *dns;
     size_t dns_count;
     size_t dns_cap;
+    SniEntry *sni;
+    size_t sni_count;
+    size_t sni_cap;
+    FlowEntry *flows;
+    size_t flow_count;
+    size_t flow_cap;
 } CaptureStats;
 
 void stats_init(CaptureStats *s);
